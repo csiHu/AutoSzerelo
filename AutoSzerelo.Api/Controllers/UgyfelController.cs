@@ -39,29 +39,40 @@ public class UgyfelController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<GetUgyfelResponse>> GetUgyfel(Guid id)
     {
+        _logger.LogInformation("Get Ugyfel request received for id: {Id}", id);
         var ugyfel = await _ugyfelService.GetUgyfelAsync(id);
 
-        if (ugyfel is not null)
+        if (ugyfel is null)
         {
-            return Ok(
-                new GetUgyfelResponse
-                {
-                    Ugyfel = ugyfel.ToDto(),
-                });
+            _logger.LogWarning("Ugyfel with id: {Id} was not found", id);
+            return NotFound();
         }
 
-        return NotFound();
+        var response = new GetUgyfelResponse
+        {
+            Ugyfel = ugyfel.ToDto(),
+        };
+
+        _logger.LogInformation("Get Ugyfel request succeeded with response {@Response}", response);
+
+        return Ok(response);
     }
 
     [HttpGet("{id}/munkak")]
     public async Task<ActionResult<GetMunkakResponse>> GetUgyfelMunkai(Guid id)
     {
+        _logger.LogInformation("Get Ugyfel Munkai request received for id: {Id}", id);
         var munkak = await _munkaService.GetUgyfelMunkaiAsync(id);
         var aktivMunkakSzama = await _munkaService.GetAktivMunkakSzamaAsync();
-        return Ok(new GetMunkakResponse
+
+        var response = new GetMunkakResponse
         {
             Munkak = munkak.ToDto(munka => _munkaService.CalculateBecsultMunkaora(munka, aktivMunkakSzama)),
-        });
+        };
+
+        _logger.LogInformation("Get Ugyfel Munkai request succeeded for id: {Id} with response {@Response}", id, response);
+
+        return Ok(response);
     }
 
     [HttpPost]
@@ -84,14 +95,18 @@ public class UgyfelController : ControllerBase
     [HttpPut("{id}")]
     public async Task<ActionResult> UpdateUgyfel(Guid id, [FromBody] UpdateUgyfelRequest request)
     {
+        _logger.LogInformation("Update Ugyfel request received for id: {Id} with request: {@Request}", id, request);
         await _ugyfelService.UpdateUgyfelAsync(id, request.ToUgyfelEntity());
+        _logger.LogInformation("Update Ugyfel request succeeded for id: {Id}", id);
         return NoContent();
     }
 
     [HttpDelete("{id}")]
     public async Task<ActionResult> DeleteUgyfel(Guid id)
     {
+        _logger.LogInformation("Delete Ugyfel request received for id: {Id}", id);
         await _ugyfelService.DeleteUgyfelAsync(id);
+        _logger.LogInformation("Delete Ugyfel request succeeded for id: {Id}", id);
         return NoContent();
     }
 }

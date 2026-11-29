@@ -38,18 +38,24 @@ public class MunkaController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<GetMunkaResponse>> GetMunka(Guid id)
     {
+        _logger.LogInformation("Get Munka request received for id: {Id}", id);
         var munka = await _munkaService.GetMunkaWithUgyfelAsync(id);
         if (munka is null)
         {
+            _logger.LogWarning("Munka with id: {Id} was not found", id);
             return NotFound();
         }
 
         var aktivMunkakSzama = await _munkaService.GetAktivMunkakSzamaAsync();
 
-        return Ok(new GetMunkaResponse
+        var response = new GetMunkaResponse
         {
             Munka = munka.ToDto(_munkaService.CalculateBecsultMunkaora(munka, aktivMunkakSzama)),
-        });
+        };
+
+        _logger.LogInformation("Get Munka request succeeded with response {@Response}", response);
+
+        return Ok(response);
     }
 
     [HttpPost]
@@ -72,14 +78,18 @@ public class MunkaController : ControllerBase
     [HttpPut("{id}")]
     public async Task<ActionResult> UpdateMunka(Guid id, [FromBody] UpdateMunkaRequest request)
     {
+        _logger.LogInformation("Update Munka request received for id: {Id} with request: {@Request}", id, request);
         await _munkaService.UpdateMunkaAsync(id, request.ToMunkaEntity());
+        _logger.LogInformation("Update Munka request succeeded for id: {Id}", id);
         return NoContent();
     }
 
     [HttpDelete("{id}")]
     public async Task<ActionResult> DeleteMunka(Guid id)
     {
+        _logger.LogInformation("Delete Munka request received for id: {Id}", id);
         await _munkaService.DeleteMunkaAsync(id);
+        _logger.LogInformation("Delete Munka request succeeded for id: {Id}", id);
         return NoContent();
     }
 }
