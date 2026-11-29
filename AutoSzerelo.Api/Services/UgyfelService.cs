@@ -25,6 +25,11 @@ public class UgyfelService : IUgyfelService
 
     public Task<Ugyfel> GetUgyfelAsync(Guid id)
     {
+        if (id == Guid.Empty)
+        {
+            throw new ArgumentException("Ugyfel ID cannot be empty.", nameof(id));
+        }
+
         return _ugyfelRepository.GetUgyfelAsync(id);
     }
 
