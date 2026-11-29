@@ -23,13 +23,6 @@ public class MunkaRepository : IMunkaRepository
     public async Task<Munka> GetMunkaAsync(Guid id)
     {
         return await _appDbContext.Munkak
-            .FirstOrDefaultAsync(munka => munka.Id == id);
-    }
-
-    public async Task<Munka> GetMunkaWithUgyfelAsync(Guid id)
-    {
-        return await _appDbContext.Munkak
-            .AsNoTracking()
             .Include(munka => munka.Ugyfel)
             .FirstOrDefaultAsync(munka => munka.Id == id);
     }

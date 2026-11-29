@@ -8,8 +8,6 @@ public interface IMunkaService
 
     Task<Munka> GetMunkaAsync(Guid id);
 
-    Task<Munka> GetMunkaWithUgyfelAsync(Guid id);
-
     Task<List<Munka>> GetUgyfelMunkaiAsync(Guid ugyfelId);
 
     Task<Guid> AddMunkaAsync(Munka munka);

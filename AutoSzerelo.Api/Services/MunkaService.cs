@@ -41,16 +41,6 @@ public class MunkaService : IMunkaService
         return _munkaRepository.GetMunkaAsync(id);
     }
 
-    public Task<Munka> GetMunkaWithUgyfelAsync(Guid id)
-    {
-        if (id == Guid.Empty)
-        {
-            throw new ArgumentException("Munka ID cannot be empty.", nameof(id));
-        }
-
-        return _munkaRepository.GetMunkaWithUgyfelAsync(id);
-    }
-
     public async Task<List<Munka>> GetUgyfelMunkaiAsync(Guid ugyfelId)
     {
         if (await _ugyfelRepository.GetUgyfelAsync(ugyfelId) is null)

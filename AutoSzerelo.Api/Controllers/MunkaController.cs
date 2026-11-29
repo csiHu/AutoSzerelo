@@ -39,7 +39,7 @@ public class MunkaController : ControllerBase
     public async Task<ActionResult<GetMunkaResponse>> GetMunka(Guid id)
     {
         _logger.LogInformation("Get Munka request received for id: {Id}", id);
-        var munka = await _munkaService.GetMunkaWithUgyfelAsync(id);
+        var munka = await _munkaService.GetMunkaAsync(id);
         if (munka is null)
         {
             _logger.LogWarning("Munka with id: {Id} was not found", id);
