@@ -1,0 +1,243 @@
+@page "/ugyfelek"
+@using System.Text.Json
+@inject AutoSzereloApiClient Api
+
+<PageTitle>Ügyfelek</PageTitle>
+
+<h1>Ügyfelek</h1>
+
+@if (_message is not null)
+{
+    <p role="status" class="alert alert-success">@_message</p>
+}
+@if (_error is not null)
+{
+    <p role="alert" class="alert alert-danger">@_error</p>
+}
+
+<h2>@(_editingUgyfelId is null ? "Új ügyfél felvétele" : "Ügyfél szerkesztése")</h2>
+<EditForm Model="_form" OnValidSubmit="SaveUgyfelAsync">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <label for="ugyfel-nev">Név</label>
+        <InputText id="ugyfel-nev" class="form-control" @bind-Value="_form.Nev" />
+    </div>
+    <div class="mb-3">
+        <label for="ugyfel-lakcim">Lakcím</label>
+        <InputText id="ugyfel-lakcim" class="form-control" @bind-Value="_form.Lakcim" />
+    </div>
+    <div class="mb-3">
+        <label for="ugyfel-email">E-mail cím</label>
+        <InputText id="ugyfel-email" type="email" class="form-control" @bind-Value="_form.Email" />
+    </div>
+
+    <button class="btn btn-primary" type="submit" disabled="@_isBusy">
+        @(_editingUgyfelId is null ? "Ügyfél hozzáadása" : "Módosítások mentése")
+    </button>
+    @if (_editingUgyfelId is not null)
+    {
+        <button class="btn btn-secondary ms-2" type="button" @onclick="CancelEdit" disabled="@_isBusy">Mégse</button>
+    }
+</EditForm>
+
+<h2 class="mt-4">Rögzített ügyfelek</h2>
+@if (_ugyfelek is null)
+{
+    @if (_error is null)
+    {
+        <p>Ügyfelek betöltése...</p>
+    }
+    else
+    {
+        <button class="btn btn-primary" @onclick="LoadUgyfelekAsync" disabled="@_isBusy">Újrapróbálás</button>
+    }
+}
+else if (_ugyfelek.Count == 0)
+{
+    <p>Még nincs rögzített ügyfél.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Név</th>
+                    <th>Lakcím</th>
+                    <th>E-mail</th>
+                    <th>Műveletek</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var ugyfel in _ugyfelek)
+                {
+                    <tr @key="ugyfel.Id">
+                        <td>@ugyfel.Nev</td>
+                        <td>@ugyfel.Lakcim</td>
+                        <td>@ugyfel.Email</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary me-2" type="button"
+                                    @onclick="() => StartEdit(ugyfel)" disabled="@_isBusy">
+                                Szerkesztés
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" type="button"
+                                    @onclick="() => DeleteUgyfelAsync(ugyfel)" disabled="@_isBusy">
+                                Törlés
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private UgyfelForm _form = new();
+    private Guid? _editingUgyfelId;
+    private IReadOnlyList<UgyfelDto>? _ugyfelek;
+    private string? _message;
+    private string? _error;
+    private bool _isBusy;
+
+    protected override Task OnInitializedAsync() => LoadUgyfelekAsync();
+
+    private async Task LoadUgyfelekAsync()
+    {
+        if (_isBusy)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+
+        try
+        {
+            _ugyfelek = await Api.GetUgyfelekAsync();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException or InvalidDataException)
+        {
+            _error = $"Nem sikerült betölteni az ügyfeleket. {exception.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task SaveUgyfelAsync()
+    {
+        if (_isBusy)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _message = null;
+
+        try
+        {
+            if (_editingUgyfelId is null)
+            {
+                await Api.AddUgyfelAsync(new AddUgyfelRequest
+                {
+                    Nev = _form.Nev,
+                    Lakcim = _form.Lakcim,
+                    Email = _form.Email,
+                });
+                _message = "Ügyfél sikeresen hozzáadva.";
+            }
+            else
+            {
+                await Api.UpdateUgyfelAsync(_editingUgyfelId.Value, new UpdateUgyfelRequest
+                {
+                    Nev = _form.Nev,
+                    Lakcim = _form.Lakcim,
+                    Email = _form.Email,
+                });
+                _message = "Ügyfél adatai sikeresen módosítva.";
+                _editingUgyfelId = null;
+            }
+
+            _form = new UgyfelForm();
+            _ugyfelek = await Api.GetUgyfelekAsync();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException or InvalidDataException)
+        {
+            _error = $"Nem sikerült menteni az ügyfelet. {exception.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private void StartEdit(UgyfelDto ugyfel)
+    {
+        _editingUgyfelId = ugyfel.Id;
+        _message = null;
+        _error = null;
+        _form = new UgyfelForm
+        {
+            Nev = ugyfel.Nev,
+            Lakcim = ugyfel.Lakcim,
+            Email = ugyfel.Email,
+        };
+    }
+
+    private void CancelEdit()
+    {
+        _editingUgyfelId = null;
+        _form = new UgyfelForm();
+        _error = null;
+    }
+
+    private async Task DeleteUgyfelAsync(UgyfelDto ugyfel)
+    {
+        if (_isBusy || _ugyfelek is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _message = null;
+
+        try
+        {
+            await Api.DeleteUgyfelAsync(ugyfel.Id);
+            if (_editingUgyfelId == ugyfel.Id)
+            {
+                _editingUgyfelId = null;
+                _form = new UgyfelForm();
+            }
+            _ugyfelek = _ugyfelek.Where(u => u.Id != ugyfel.Id).ToArray();
+            _message = "Ügyfél törölve.";
+        }
+        catch (HttpRequestException exception)
+        {
+            _error = $"Nem sikerült törölni az ügyfelet. {exception.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private sealed class UgyfelForm
+    {
+        [Required(ErrorMessage = "A név megadása kötelező.")]
+        public string Nev { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "A lakcím megadása kötelező.")]
+        public string Lakcim { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Az e-mail cím megadása kötelező.")]
+        [EmailAddress(ErrorMessage = "Érvénytelen e-mail cím formátum.")]
+        public string Email { get; set; } = string.Empty;
+    }
+}
