@@ -24,6 +24,16 @@ builder.Services.AddScoped<IUgyfelService, UgyfelService>();
 builder.Services.AddScoped<IMunkaRepository, MunkaRepository>();
 builder.Services.AddScoped<IMunkaService, MunkaService>();
 
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("BlazorApp", policy =>
+    {
+        policy.WithOrigins("http://localhost:5105", "https://localhost:7296");
+        policy.AllowAnyHeader();
+        policy.AllowAnyMethod();
+    });
+});
+
 var app = builder.Build();
 
 app.UseExceptionHandler("/error");
@@ -32,6 +42,7 @@ app.UseExceptionHandler("/error");
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseCors("BlazorApp");
 }
 
 app.UseSwagger();
