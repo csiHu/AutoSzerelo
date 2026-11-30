@@ -1,0 +1,455 @@
+@page "/munkak"
+@using System.Text.Json
+@inject AutoSzereloApiClient Api
+
+<PageTitle>Munkák</PageTitle>
+
+<h1>Munkák</h1>
+
+@if (_message is not null)
+{
+    <p role="status" class="alert alert-success">@_message</p>
+}
+@if (_error is not null)
+{
+    <p role="alert" class="alert alert-danger">@_error</p>
+}
+
+<h2>@(_editingMunkaId is null ? "Új munka felvétele" : "Munka szerkesztése")</h2>
+
+@if (_ugyfelek is { Count: 0 })
+{
+    <p class="alert alert-warning">Még nincs rögzített ügyfél. Előbb vegyél fel egy ügyfelet az <a href="ugyfelek">Ügyfelek</a> oldalon!</p>
+}
+else
+{
+    <EditForm Model="_form" OnValidSubmit="SaveMunkaAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="mb-3">
+            <label for="munka-ugyfel">Ügyfél</label>
+            <InputSelect id="munka-ugyfel" class="form-select" @bind-Value="_form.UgyfelId" disabled="@(_isBusy || _ugyfelek is null)">
+                <option value="">Válassz ügyfelet...</option>
+                @if (_ugyfelek is not null)
+                {
+                    @foreach (var ugyfel in _ugyfelek)
+                    {
+                        <option value="@ugyfel.Id">@ugyfel.Nev (@ugyfel.Email)</option>
+                    }
+                }
+            </InputSelect>
+        </div>
+
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label for="munka-rendszam">Rendszám (pl. ABC-123)</label>
+                <InputText id="munka-rendszam" class="form-control" @bind-Value="_form.Rendszam" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label for="munka-gyartasi-ev">Gyártási év</label>
+                <InputNumber id="munka-gyartasi-ev" class="form-control" @bind-Value="_form.GyartasiEv" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label for="munka-kategoria">Kategória</label>
+                <InputSelect id="munka-kategoria" class="form-select" @bind-Value="_form.Kategoria">
+                    @foreach (var kategoria in Enum.GetValues<MunkaKategoria>())
+                    {
+                        <option value="@kategoria">@FormatKategoria(kategoria)</option>
+                    }
+                </InputSelect>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label for="munka-hiba-leiras">Hiba leírása</label>
+            <InputTextArea id="munka-hiba-leiras" class="form-control" rows="2" @bind-Value="_form.HibaLeiras" />
+        </div>
+
+        <div class="row">
+            <div class="@(_editingMunkaId is null ? "col-md-12" : "col-md-6") mb-3">
+                <label for="munka-sulyossag">Hiba súlyossága (1–10)</label>
+                <InputNumber id="munka-sulyossag" class="form-control" @bind-Value="_form.HibaSulyossag" />
+            </div>
+            @if (_editingMunkaId is not null)
+            {
+                <div class="col-md-6 mb-3">
+                    <label for="munka-allapot">Állapot</label>
+                    <InputSelect id="munka-allapot" class="form-select" @bind-Value="_form.Allapot">
+                        @foreach (var allapot in Enum.GetValues<MunkaAllapot>())
+                        {
+                            <option value="@allapot">@FormatAllapot(allapot)</option>
+                        }
+                    </InputSelect>
+                </div>
+            }
+        </div>
+
+        <div class="mb-3">
+            <label for="munka-naplo">Javítási napló (Befejezett állapothoz kötelező)</label>
+            <InputTextArea id="munka-naplo" class="form-control" rows="2" @bind-Value="_form.JavitasiNaplo" />
+        </div>
+
+        <button class="btn btn-primary" type="submit" disabled="@(_isBusy || _ugyfelek is null)">
+            @(_editingMunkaId is null ? "Munka rögzítése" : "Módosítások mentése")
+        </button>
+        @if (_editingMunkaId is not null)
+        {
+            <button class="btn btn-secondary ms-2" type="button" @onclick="CancelEdit" disabled="@_isBusy">Mégse</button>
+        }
+    </EditForm>
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mt-4 mb-3">
+    <h2 class="mb-0">Rögzített munkák</h2>
+    @if (_ugyfelek is { Count: > 0 })
+    {
+        <div style="min-width: 260px;">
+            <label for="munka-ugyfel-szuro" class="form-label mb-1">Ügyfél szűrése</label>
+            <select id="munka-ugyfel-szuro" class="form-select"
+                    value="@(_selectedUgyfelId?.ToString() ?? string.Empty)"
+                    @onchange="OnFilterChangedAsync" disabled="@_isBusy">
+                <option value="">Összes ügyfél</option>
+                @foreach (var ugyfel in _ugyfelek)
+                {
+                    <option value="@ugyfel.Id">@ugyfel.Nev</option>
+                }
+            </select>
+        </div>
+    }
+</div>
+
+@if (_munkak is null)
+{
+    @if (_error is null)
+    {
+        <p>Munkák betöltése...</p>
+    }
+    else
+    {
+        <button class="btn btn-primary" @onclick="LoadDataAsync" disabled="@_isBusy">Újrapróbálás</button>
+    }
+}
+else if (_munkak.Count == 0)
+{
+    <p>@(_selectedUgyfelId is null ? "Még nincs rögzített munka." : "Ehhez az ügyfélhez még nincs rögzített munka.")</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>Rendszám</th>
+                    <th>Ügyfél</th>
+                    <th>Kategória</th>
+                    <th>Évjárat</th>
+                    <th>Súlyosság</th>
+                    <th>Becsült óra</th>
+                    <th>Állapot</th>
+                    <th>Műveletek</th>
+                </tr>
+            </thead>
+            @for (var i = 0; i < _munkak.Count; i++)
+            {
+                var munka = _munkak[i];
+                var isExpanded = _expandedMunkaIds.Contains(munka.Id);
+                var rowStripeClass = i % 2 == 0 ? "table-active" : string.Empty;
+
+                <tbody @key="munka.Id">
+                <tr class="@rowStripeClass">
+                    <td><strong>@munka.Rendszam</strong></td>
+                    <td>@munka.UgyfelNev</td>
+                    <td>@FormatKategoria(munka.Kategoria)</td>
+                    <td>@munka.GyartasiEv</td>
+                    <td>@munka.HibaSulyossag / 10</td>
+                    <td>@munka.BecsultMunkaora.ToString("0.##") óra</td>
+                    <td>@FormatAllapot(munka.Allapot)</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-secondary me-2" type="button"
+                                @onclick="() => ToggleDetails(munka.Id)">
+                            @(isExpanded ? "Elrejtés" : "Részletek")
+                        </button>
+                        <button class="btn btn-sm btn-outline-primary me-2" type="button"
+                                @onclick="() => StartEdit(munka)" disabled="@_isBusy">
+                            Szerkesztés
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger" type="button"
+                                @onclick="() => DeleteMunkaAsync(munka)" disabled="@_isBusy">
+                            Törlés
+                        </button>
+                    </td>
+                </tr>
+                @if (isExpanded)
+                {
+                    <tr @key="@($"{munka.Id}-details")" class="@rowStripeClass">
+                        <td colspan="8" class="border-top-0 pt-1">
+                            <div><strong>Hiba leírása:</strong> @munka.HibaLeiras</div>
+                            @if (!string.IsNullOrWhiteSpace(munka.JavitasiNaplo))
+                            {
+                                <div class="mt-1"><strong>Javítási napló:</strong> @munka.JavitasiNaplo</div>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            }
+        </table>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "ugyfelId")]
+    public Guid? UgyfelId { get; set; }
+    private readonly HashSet<Guid> _expandedMunkaIds = [];
+
+    private MunkaForm _form = new();
+    private Guid? _editingMunkaId;
+    private Guid? _selectedUgyfelId;
+    private IReadOnlyList<MunkaDto>? _munkak;
+    private IReadOnlyList<UgyfelDto>? _ugyfelek;
+    private string? _message;
+    private string? _error;
+    private bool _isBusy;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _selectedUgyfelId = UgyfelId;
+        if (_selectedUgyfelId is not null && _editingMunkaId is null)
+        {
+            _form.UgyfelId = _selectedUgyfelId;
+        }
+
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        if (_isBusy)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+
+        try
+        {
+            _ugyfelek = await Api.GetUgyfelekAsync();
+            await LoadMunkakAsync();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException or InvalidDataException)
+        {
+            _error = $"Nem sikerült betölteni az adatokat. {exception.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task LoadMunkakAsync()
+    {
+        _munkak = _selectedUgyfelId is Guid ugyfelId
+            ? await Api.GetUgyfelMunkaiAsync(ugyfelId)
+            : await Api.GetMunkakAsync();
+    }
+
+    private async Task OnFilterChangedAsync(ChangeEventArgs args)
+    {
+        if (_isBusy)
+        {
+            return;
+        }
+
+        _selectedUgyfelId = Guid.TryParse(args.Value?.ToString(), out var id) ? id : null;
+        if (_editingMunkaId is null)
+        {
+            _form.UgyfelId = _selectedUgyfelId;
+        }
+
+        _isBusy = true;
+        _error = null;
+
+        try
+        {
+            await LoadMunkakAsync();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException or InvalidDataException)
+        {
+            _error = $"Nem sikerült betölteni a munkákat. {exception.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task SaveMunkaAsync()
+    {
+        if (_isBusy || _form.UgyfelId is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _message = null;
+
+        try
+        {
+            var normalizedRendszam = _form.Rendszam.Trim().ToUpperInvariant();
+
+            if (_editingMunkaId is null)
+            {
+                await Api.AddMunkaAsync(new AddMunkaRequest
+                {
+                    UgyfelId = _form.UgyfelId.Value,
+                    Rendszam = normalizedRendszam,
+                    GyartasiEv = _form.GyartasiEv,
+                    Kategoria = _form.Kategoria,
+                    HibaLeiras = _form.HibaLeiras,
+                    HibaSulyossag = _form.HibaSulyossag,
+                    JavitasiNaplo = _form.JavitasiNaplo,
+                    Allapot = _form.Allapot,
+                });
+                _message = "Munka sikeresen rögzítve.";
+            }
+            else
+            {
+                await Api.UpdateMunkaAsync(_editingMunkaId.Value, new UpdateMunkaRequest
+                {
+                    UgyfelId = _form.UgyfelId.Value,
+                    Rendszam = normalizedRendszam,
+                    GyartasiEv = _form.GyartasiEv,
+                    Kategoria = _form.Kategoria,
+                    HibaLeiras = _form.HibaLeiras,
+                    HibaSulyossag = _form.HibaSulyossag,
+                    JavitasiNaplo = _form.JavitasiNaplo,
+                    Allapot = _form.Allapot,
+                });
+                _message = "Munka adatai sikeresen módosítva.";
+                _editingMunkaId = null;
+            }
+
+            _form = new MunkaForm { UgyfelId = _selectedUgyfelId };
+            await LoadMunkakAsync();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException or InvalidDataException)
+        {
+            _error = $"Nem sikerült menteni a munkát. {exception.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private void StartEdit(MunkaDto munka)
+    {
+        _editingMunkaId = munka.Id;
+        _message = null;
+        _error = null;
+        _form = new MunkaForm
+        {
+            UgyfelId = munka.UgyfelId,
+            Rendszam = munka.Rendszam,
+            GyartasiEv = munka.GyartasiEv,
+            Kategoria = munka.Kategoria,
+            HibaLeiras = munka.HibaLeiras,
+            HibaSulyossag = munka.HibaSulyossag,
+            JavitasiNaplo = munka.JavitasiNaplo,
+            Allapot = munka.Allapot,
+        };
+    }
+
+    private void CancelEdit()
+    {
+        _editingMunkaId = null;
+        _form = new MunkaForm { UgyfelId = _selectedUgyfelId };
+        _error = null;
+    }
+
+    private async Task DeleteMunkaAsync(MunkaDto munka)
+    {
+        if (_isBusy || _munkak is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _message = null;
+
+        try
+        {
+            await Api.DeleteMunkaAsync(munka.Id);
+            if (_editingMunkaId == munka.Id)
+            {
+                _editingMunkaId = null;
+                _form = new MunkaForm { UgyfelId = _selectedUgyfelId };
+            }
+            _expandedMunkaIds.Remove(munka.Id);
+            await LoadMunkakAsync();
+            _message = "Munka törölve.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException or InvalidDataException)
+        {
+            _error = $"Nem sikerült törölni a munkát. {exception.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private void ToggleDetails(Guid munkaId)
+    {
+        if (!_expandedMunkaIds.Add(munkaId))
+        {
+            _expandedMunkaIds.Remove(munkaId);
+        }
+    }
+
+    private static string FormatKategoria(MunkaKategoria kategoria) => kategoria switch
+    {
+        MunkaKategoria.Karosszeria => "Karosszéria",
+        MunkaKategoria.Motor => "Motor",
+        MunkaKategoria.Futomu => "Futómű",
+        MunkaKategoria.Fekberendezes => "Fékberendezés",
+        _ => kategoria.ToString()
+    };
+
+    private static string FormatAllapot(MunkaAllapot allapot) => allapot switch
+    {
+        MunkaAllapot.FelvettMunka => "Felvett munka",
+        MunkaAllapot.ElvegzesAlatt => "Elvégzés alatt",
+        MunkaAllapot.Befejezett => "Befejezett",
+        _ => allapot.ToString()
+    };
+
+    private sealed class MunkaForm
+    {
+        [Required(ErrorMessage = "Az ügyfél kiválasztása kötelező.")]
+        public Guid? UgyfelId { get; set; }
+
+        [Required(ErrorMessage = "A rendszám megadása kötelező.")]
+        [RegularExpression(@"^[A-Za-z]{3}-\d{3}$", ErrorMessage = "A rendszám formátuma ABC-123 legyen.")]
+        public string Rendszam { get; set; } = string.Empty;
+
+        [GyartasiEvRange(ErrorMessage = "A gyártási év 1900 és az aktuális év között lehet.")]
+        public int GyartasiEv { get; set; } = DateTime.Now.Year - 5;
+
+        public MunkaKategoria Kategoria { get; set; } = MunkaKategoria.Motor;
+
+        [Required(ErrorMessage = "A hiba leírásának megadása kötelező.")]
+        public string HibaLeiras { get; set; } = string.Empty;
+
+        [Range(1, 10, ErrorMessage = "A hiba súlyossága 1 és 10 közötti egész szám lehet.")]
+        public int HibaSulyossag { get; set; } = 5;
+
+        public string JavitasiNaplo { get; set; } = string.Empty;
+
+        public MunkaAllapot Allapot { get; set; } = MunkaAllapot.FelvettMunka;
+    }
+}

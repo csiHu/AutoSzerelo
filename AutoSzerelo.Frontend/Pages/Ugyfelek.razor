@@ -78,6 +78,9 @@ else
                         <td>@ugyfel.Lakcim</td>
                         <td>@ugyfel.Email</td>
                         <td>
+                            <a class="btn btn-sm btn-outline-secondary me-2" href="munkak?ugyfelId=@ugyfel.Id">
+                                Munkái
+                            </a>
                             <button class="btn btn-sm btn-outline-primary me-2" type="button"
                                     @onclick="() => StartEdit(ugyfel)" disabled="@_isBusy">
                                 Szerkesztés
