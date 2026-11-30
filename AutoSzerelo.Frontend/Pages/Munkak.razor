@@ -55,7 +55,7 @@ else
                 <InputSelect id="munka-kategoria" class="form-select" @bind-Value="_form.Kategoria">
                     @foreach (var kategoria in Enum.GetValues<MunkaKategoria>())
                     {
-                        <option value="@kategoria">@FormatKategoria(kategoria)</option>
+                        <option value="@kategoria">@kategoria.ToDisplayName()</option>
                     }
                 </InputSelect>
             </div>
@@ -78,7 +78,7 @@ else
                     <InputSelect id="munka-allapot" class="form-select" @bind-Value="_form.Allapot">
                         @foreach (var allapot in Enum.GetValues<MunkaAllapot>())
                         {
-                            <option value="@allapot">@FormatAllapot(allapot)</option>
+                            <option value="@allapot">@allapot.ToDisplayName()</option>
                         }
                     </InputSelect>
                 </div>
@@ -160,11 +160,11 @@ else
                 <tr class="@rowStripeClass">
                     <td><strong>@munka.Rendszam</strong></td>
                     <td>@munka.UgyfelNev</td>
-                    <td>@FormatKategoria(munka.Kategoria)</td>
+                    <td>@munka.Kategoria.ToDisplayName()</td>
                     <td>@munka.GyartasiEv</td>
                     <td>@munka.HibaSulyossag / 10</td>
                     <td>@munka.BecsultMunkaora.ToString("0.##") óra</td>
-                    <td>@FormatAllapot(munka.Allapot)</td>
+                    <td>@munka.Allapot.ToDisplayName()</td>
                     <td>
                         <button class="btn btn-sm btn-outline-secondary me-2" type="button"
                                 @onclick="() => ToggleDetails(munka.Id)">
@@ -410,23 +410,6 @@ else
             _expandedMunkaIds.Remove(munkaId);
         }
     }
-
-    private static string FormatKategoria(MunkaKategoria kategoria) => kategoria switch
-    {
-        MunkaKategoria.Karosszeria => "Karosszéria",
-        MunkaKategoria.Motor => "Motor",
-        MunkaKategoria.Futomu => "Futómű",
-        MunkaKategoria.Fekberendezes => "Fékberendezés",
-        _ => kategoria.ToString()
-    };
-
-    private static string FormatAllapot(MunkaAllapot allapot) => allapot switch
-    {
-        MunkaAllapot.FelvettMunka => "Felvett munka",
-        MunkaAllapot.ElvegzesAlatt => "Elvégzés alatt",
-        MunkaAllapot.Befejezett => "Befejezett",
-        _ => allapot.ToString()
-    };
 
     private sealed class MunkaForm
     {

@@ -95,10 +95,10 @@ else
                         <tr @key="munka.Id">
                             <td><strong>@munka.Rendszam</strong></td>
                             <td>@munka.UgyfelNev</td>
-                            <td>@FormatKategoria(munka.Kategoria)</td>
+                            <td>@munka.Kategoria.ToDisplayName()</td>
                             <td>@munka.HibaSulyossag / 10</td>
                             <td>@munka.BecsultMunkaora.ToString("0.##") óra</td>
-                            <td>@FormatAllapot(munka.Allapot)</td>
+                            <td>@munka.Allapot.ToDisplayName()</td>
                         </tr>
                     }
                 </tbody>
@@ -139,21 +139,4 @@ else
             _isBusy = false;
         }
     }
-
-    private static string FormatKategoria(MunkaKategoria kategoria) => kategoria switch
-    {
-        MunkaKategoria.Karosszeria => "Karosszéria",
-        MunkaKategoria.Motor => "Motor",
-        MunkaKategoria.Futomu => "Futómű",
-        MunkaKategoria.Fekberendezes => "Fékberendezés",
-        _ => kategoria.ToString()
-    };
-
-    private static string FormatAllapot(MunkaAllapot allapot) => allapot switch
-    {
-        MunkaAllapot.FelvettMunka => "Felvett munka",
-        MunkaAllapot.ElvegzesAlatt => "Elvégzés alatt",
-        MunkaAllapot.Befejezett => "Befejezett",
-        _ => allapot.ToString()
-    };
 }
